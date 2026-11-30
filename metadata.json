@@ -1,0 +1,6 @@
+{
+  "name": "Flavor Fiesta",
+  "description": "Discover Delhi's famous food places based on your budget, cravings, and favourite localities. Plan food trips, explore iconic neighbourhoods, and find personalised recommendations across Delhi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
