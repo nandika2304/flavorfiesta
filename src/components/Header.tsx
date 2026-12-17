@@ -13,17 +13,22 @@ import type { PageView } from '../types.ts';
 interface HeaderProps {
   currentPage: PageView;
   onNavigate: (page: PageView) => void;
+  compareCount?: number;
 }
 
 const PRIMARY_NAV: Array<{ label: string; page: PageView }> = [
   { label: 'Home', page: 'home' },
   { label: 'Discover', page: 'discover' },
   { label: 'Explore Delhi', page: 'explore' },
-  { label: 'Categories', page: 'categories' },
+  { label: 'Compare', page: 'compare' },
   { label: 'Trip Planner', page: 'planner' },
 ];
 
-export function Header({ currentPage, onNavigate }: HeaderProps) {
+export function Header({
+  currentPage,
+  onNavigate,
+  compareCount = 0,
+}: HeaderProps) {
   const { appUser, firebaseUser, favoriteIds, signInWithGoogle, signOut } =
     useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -38,11 +43,11 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Brand wordmark (single-line, no badges) */}
+        {/* Zone 1: Brand wordmark (single-line, editorial Playfair Display) */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#7C2D12] hover:text-[#EA580C] transition-colors whitespace-nowrap shrink-0"
+          className="font-display text-2xl font-semibold tracking-[-0.015em] text-[#7C2D12] hover:text-[#EA580C] transition-colors whitespace-nowrap shrink-0"
         >
           Flavor Fiesta
         </button>
@@ -50,7 +55,7 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
         {/* Zone 2: 5 concise single-line navigation links */}
         <nav
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-7 text-sm font-medium text-[#57534E]"
+          className="hidden md:flex items-center gap-7 text-sm font-medium tracking-[0.01em] text-[#57534E]"
         >
           {PRIMARY_NAV.map((item) => {
             const active = currentPage === item.page;
@@ -66,6 +71,11 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
                 }`}
               >
                 {item.label}
+                {item.page === 'compare' && compareCount > 0 && (
+                  <span className="ml-1 text-[#EA580C] tabular-nums">
+                    ({compareCount})
+                  </span>
+                )}
                 {active && (
                   <span className="absolute left-0 right-0 -bottom-[19px] h-0.5 bg-[#F97316]" />
                 )}
@@ -113,6 +123,13 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
                     <span className="text-xs text-[#78716C] tabular-nums">
                       {favoriteIds.length}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNav('categories')}
+                    className="w-full px-4 py-2.5 text-left text-sm text-[#292524] hover:bg-[#FFF7ED]"
+                  >
+                    Food Categories
                   </button>
                   <button
                     type="button"
@@ -173,6 +190,7 @@ export function Header({ currentPage, onNavigate }: HeaderProps) {
         <div className="md:hidden bg-white border-t border-stone-200 px-4 py-3 space-y-1">
           {[
             ...PRIMARY_NAV,
+            { label: 'Food Categories', page: 'categories' as PageView },
             { label: 'Budget Explorer', page: 'budget' as PageView },
             { label: 'Saved Places', page: 'favorites' as PageView },
             { label: 'About Us', page: 'about' as PageView },

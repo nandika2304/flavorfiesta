@@ -47,6 +47,15 @@ export function Footer({ onNavigate }: FooterProps) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('compare')}
+                  className="hover:text-[#F97316] transition-colors"
+                >
+                  Compare Food Places
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('categories')}
                   className="hover:text-[#F97316] transition-colors"
                 >

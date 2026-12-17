@@ -3,6 +3,7 @@ import { ArrowRight, IndianRupee, MapPin, Search, Utensils } from 'lucide-react'
 import { FoodImage } from '../components/FoodImage.tsx';
 import { FoodPlaceCard } from '../components/FoodPlaceCard.tsx';
 import { RecommendationForm } from '../components/RecommendationForm.tsx';
+import { useAuth } from '../context/AuthContext.tsx';
 import {
   BUDGET_TIERS,
   FOOD_CATEGORIES,
@@ -16,6 +17,9 @@ interface HomePageProps {
   localities: LocalityItem[];
   places: FoodPlace[];
   loading: boolean;
+  compareIds: number[];
+  onToggleCompare: (placeId: number) => void;
+  onOpenCreateLocality: () => void;
   onRunRecommendation: (values: RecommendationFormValues) => void;
   onQuickSearch: (term: string) => void;
   onSelectPlace: (slug: string) => void;
@@ -31,6 +35,9 @@ export function HomePage({
   localities,
   places,
   loading,
+  compareIds,
+  onToggleCompare,
+  onOpenCreateLocality,
   onRunRecommendation,
   onQuickSearch,
   onSelectPlace,
@@ -39,6 +46,7 @@ export function HomePage({
   onSelectBudgetTier,
   onNavigate,
 }: HomePageProps) {
+  const { getEffectiveCoverUrl } = useAuth();
   const [quickQuery, setQuickQuery] = useState('');
   const [spotlightTab, setSpotlightTab] = useState<'featured' | 'trending'>(
     'featured'
@@ -77,13 +85,13 @@ export function HomePage({
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-12 sm:pt-20 sm:pb-16">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold tracking-wide text-[#FDBA74] mb-3">
+            <p className="text-[11px] uppercase font-semibold tracking-[0.18em] text-[#FDBA74] mb-3.5">
               Delhi Culinary Discovery Guide
             </p>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold text-white leading-[1.1] tracking-tight">
-              Discover Delhi, One Bite at a Time.
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.75rem] font-semibold text-white leading-[1.08] tracking-[-0.02em]">
+              Discover Delhi, <span className="italic font-medium text-[#FED7AA]">One Bite</span> at a Time.
             </h1>
-            <p className="text-base sm:text-lg text-stone-200 mt-4 max-w-2xl leading-relaxed">
+            <p className="text-base sm:text-lg text-stone-200 mt-4 max-w-2xl leading-relaxed font-normal">
               Discover Delhi&apos;s famous food places based on your budget,
               cravings and favourite locations. Let Flavor Fiesta guide you to
               your next food adventure.
@@ -116,6 +124,8 @@ export function HomePage({
             <RecommendationForm
               onSubmit={onRunRecommendation}
               compact={true}
+              localities={localities}
+              onOpenCreateLocality={onOpenCreateLocality}
               initialValues={{
                 locality: 'Kamla Nagar',
                 budgetPerPerson: 500,
@@ -144,7 +154,7 @@ export function HomePage({
             onClick={() => onNavigate('explore')}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#EA580C] hover:text-[#7C2D12] transition-colors whitespace-nowrap self-start sm:self-auto"
           >
-            Explore all 12 areas
+            Explore all {localities.length || 12} areas
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -168,7 +178,7 @@ export function HomePage({
                 className="group relative h-64 rounded-xl overflow-hidden text-left shadow-sm focus-visible:ring-2 focus-visible:ring-[#EA580C]"
               >
                 <FoodImage
-                  src={loc.imageUrl}
+                  src={getEffectiveCoverUrl('area', loc.id, loc.imageUrl)}
                   alt={loc.name}
                   className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
@@ -247,6 +257,8 @@ export function HomePage({
                 key={place.id}
                 place={place}
                 onViewDetails={onSelectPlace}
+                isCompared={compareIds.includes(place.id)}
+                onToggleCompare={onToggleCompare}
               />
             ))}
           </div>

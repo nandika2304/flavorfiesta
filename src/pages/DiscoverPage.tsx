@@ -5,6 +5,7 @@ import { FoodPlaceCard } from '../components/FoodPlaceCard.tsx';
 import { RecommendationForm } from '../components/RecommendationForm.tsx';
 import {
   FOOD_CATEGORIES,
+  type LocalityItem,
   type RecommendationFormValues,
   type RecommendationResult,
 } from '../types.ts';
@@ -15,6 +16,10 @@ interface DiscoverPageProps {
   loading: boolean;
   error: string | null;
   searchQueryLabel?: string;
+  localities: LocalityItem[];
+  compareIds: number[];
+  onToggleCompare: (placeId: number) => void;
+  onOpenCreateLocality: () => void;
   onRunRecommendation: (values: RecommendationFormValues) => void;
   onSelectPlace: (slug: string) => void;
 }
@@ -25,6 +30,10 @@ export function DiscoverPage({
   loading,
   error,
   searchQueryLabel,
+  localities,
+  compareIds,
+  onToggleCompare,
+  onOpenCreateLocality,
   onRunRecommendation,
   onSelectPlace,
 }: DiscoverPageProps) {
@@ -121,6 +130,8 @@ export function DiscoverPage({
           onSubmit={onRunRecommendation}
           loading={loading}
           compact={true}
+          localities={localities}
+          onOpenCreateLocality={onOpenCreateLocality}
         />
       </div>
 
@@ -324,6 +335,8 @@ export function DiscoverPage({
               key={place.id}
               place={place}
               onViewDetails={onSelectPlace}
+              isCompared={compareIds.includes(place.id)}
+              onToggleCompare={onToggleCompare}
             />
           ))}
         </div>

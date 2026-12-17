@@ -16,14 +16,27 @@ import {
   DELHI_LOCALITIES,
   getGoogleMapsDirectionsUrl,
   type GeneratedTripPlan,
+  type LocalityItem,
   type SavedTripPlan,
 } from '../types.ts';
 
 interface TripPlannerPageProps {
   onSelectPlace: (slug: string) => void;
+  localities?: LocalityItem[];
+  onOpenCreateLocality?: () => void;
 }
 
-export function TripPlannerPage({ onSelectPlace }: TripPlannerPageProps) {
+const CREATE_LOCALITY_SENTINEL = '__CREATE_NEW_LOCALITY__';
+
+export function TripPlannerPage({
+  onSelectPlace,
+  localities,
+  onOpenCreateLocality,
+}: TripPlannerPageProps) {
+  const localityNames =
+    localities && localities.length > 0
+      ? localities.map((l) => l.name)
+      : [...DELHI_LOCALITIES];
   const { firebaseUser, getToken, signInWithGoogle } = useAuth();
   const [locality, setLocality] = useState('Chandni Chowk');
   const [totalBudget, setTotalBudget] = useState(1500);
@@ -173,14 +186,25 @@ export function TripPlannerPage({ onSelectPlace }: TripPlannerPageProps) {
               <select
                 id="tp-locality"
                 value={locality}
-                onChange={(e) => setLocality(e.target.value)}
+                onChange={(e) => {
+                  if (e.target.value === CREATE_LOCALITY_SENTINEL) {
+                    onOpenCreateLocality?.();
+                    return;
+                  }
+                  setLocality(e.target.value);
+                }}
                 className="w-full h-11 pl-9 pr-3 rounded-lg border border-stone-300 bg-white text-sm font-medium text-[#292524]"
               >
-                {DELHI_LOCALITIES.map((loc) => (
+                {localityNames.map((loc) => (
                   <option key={loc} value={loc}>
                     {loc}
                   </option>
                 ))}
+                {onOpenCreateLocality && (
+                  <option value={CREATE_LOCALITY_SENTINEL}>
+                    + Create New Locality
+                  </option>
+                )}
               </select>
             </div>
           </div>

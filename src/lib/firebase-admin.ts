@@ -1,11 +1,18 @@
-import { initializeApp, getApps } from 'firebase-admin/app';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import firebaseConfig from '../../firebase-applet-config.json' with { type: 'json' };
 
-if (!getApps().length) {
-  initializeApp({
-    projectId: firebaseConfig.projectId,
-  });
-}
+const projectId = (
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.VITE_FIREBASE_PROJECT_ID ||
+  firebaseConfig.projectId ||
+  ''
+).trim();
 
-export const adminAuth = getAuth();
+const adminApp = getApps().length
+  ? getApp()
+  : initializeApp(
+      projectId && projectId !== 'remixed-project-id' ? { projectId } : undefined
+    );
+
+export const adminAuth = getAuth(adminApp);

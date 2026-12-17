@@ -13,6 +13,7 @@ import {
   CUISINE_OPTIONS,
   DELHI_LOCALITIES,
   FOOD_CATEGORIES,
+  type LocalityItem,
   type RecommendationFormValues,
 } from '../types.ts';
 
@@ -21,16 +22,25 @@ interface RecommendationFormProps {
   onSubmit: (values: RecommendationFormValues) => void;
   loading?: boolean;
   compact?: boolean;
+  localities?: LocalityItem[];
+  onOpenCreateLocality?: () => void;
 }
 
 const BUDGET_PRESETS = [200, 350, 500, 800, 1200];
+const CREATE_LOCALITY_SENTINEL = '__CREATE_NEW_LOCALITY__';
 
 export function RecommendationForm({
   initialValues,
   onSubmit,
   loading = false,
   compact = false,
+  localities,
+  onOpenCreateLocality,
 }: RecommendationFormProps) {
+  const localityNames =
+    localities && localities.length > 0
+      ? localities.map((l) => l.name)
+      : [...DELHI_LOCALITIES];
   const [locality, setLocality] = useState(
     initialValues?.locality || 'Kamla Nagar'
   );
@@ -97,15 +107,26 @@ export function RecommendationForm({
               id="rec-locality"
               required
               value={locality}
-              onChange={(e) => setLocality(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value === CREATE_LOCALITY_SENTINEL) {
+                  onOpenCreateLocality?.();
+                  return;
+                }
+                setLocality(e.target.value);
+              }}
               className="w-full h-11 pl-9 pr-8 rounded-lg border border-stone-300 bg-white text-sm font-medium text-[#292524] focus:border-[#F97316] focus:outline-none"
             >
               <option value="All Delhi">All Delhi Localities</option>
-              {DELHI_LOCALITIES.map((loc) => (
+              {localityNames.map((loc) => (
                 <option key={loc} value={loc}>
                   {loc}
                 </option>
               ))}
+              {onOpenCreateLocality && (
+                <option value={CREATE_LOCALITY_SENTINEL}>
+                  + Create New Locality
+                </option>
+              )}
             </select>
           </div>
         </div>

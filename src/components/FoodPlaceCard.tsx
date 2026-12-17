@@ -1,4 +1,4 @@
-import { Heart, Navigation, Star } from 'lucide-react';
+import { Check, Heart, Navigation, Scale } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
 import {
   getGoogleMapsDirectionsUrl,
@@ -10,6 +10,8 @@ import { FoodImage } from './FoodImage.tsx';
 interface FoodPlaceCardProps {
   place: FoodPlace | RecommendationResult;
   onViewDetails: (slug: string) => void;
+  isCompared?: boolean;
+  onToggleCompare?: (placeId: number) => void;
 }
 
 function isRecommendation(
@@ -18,10 +20,16 @@ function isRecommendation(
   return 'recommendationReason' in place;
 }
 
-export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
-  const { favoriteIds, toggleFavorite } = useAuth();
+export function FoodPlaceCard({
+  place,
+  onViewDetails,
+  isCompared = false,
+  onToggleCompare,
+}: FoodPlaceCardProps) {
+  const { favoriteIds, toggleFavorite, getEffectiveCoverUrl } = useAuth();
   const isFav = favoriteIds.includes(place.id);
   const rec = isRecommendation(place) ? place : null;
+  const coverUrl = getEffectiveCoverUrl('food_place', place.id, place.imageUrl);
 
   return (
     <article className="group bg-white rounded-xl border border-stone-200/80 overflow-hidden flex flex-col transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md">
@@ -34,7 +42,7 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
           aria-label={`View details for ${place.name}`}
         >
           <FoodImage
-            src={place.imageUrl}
+            src={coverUrl}
             alt={`${place.name} in ${place.locality}`}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
@@ -60,8 +68,8 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
 
       {/* Editorial Body */}
       <div className="p-5 flex-1 flex flex-col">
-        {/* Clean unboxed metadata kicker */}
-        <div className="flex items-center justify-between gap-2 text-xs text-[#78716C]">
+        {/* Clean unboxed editorial metadata kicker */}
+        <div className="flex items-center justify-between gap-2 text-[11px] tracking-[0.04em] uppercase text-[#78716C]">
           <div className="truncate">
             <span className="font-semibold text-[#7C2D12]">
               {place.locality}
@@ -76,14 +84,14 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
             <span>{place.isVerified ? 'Verified' : 'Demo Listing'}</span>
           </div>
           {rec && (
-            <span className="font-semibold text-[#EA580C] tabular-nums whitespace-nowrap shrink-0">
+            <span className="font-semibold normal-case tracking-normal text-[#EA580C] tabular-nums whitespace-nowrap shrink-0">
               {rec.matchScore}% match
             </span>
           )}
         </div>
 
         {/* Title */}
-        <h3 className="font-display text-lg font-semibold text-[#292524] mt-1.5 leading-snug">
+        <h3 className="font-display text-xl font-semibold text-[#292524] mt-2 leading-snug tracking-[-0.015em]">
           <button
             type="button"
             onClick={() => onViewDetails(place.slug)}
@@ -93,20 +101,15 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
           </button>
         </h3>
 
-        {/* Price & Verified Rating Line */}
+        {/* Price & Cuisine Line */}
         <div className="flex items-center justify-between gap-2 mt-2 text-sm">
           <span className="font-semibold text-[#292524] tabular-nums">
             ₹{place.estimatedPricePerPerson}{' '}
             <span className="text-xs font-normal text-[#78716C]">/ person</span>
           </span>
-          {place.isVerified && typeof place.rating === 'number' ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#7C2D12] tabular-nums">
-              <Star className="w-3.5 h-3.5 text-[#F97316] fill-[#F97316]" />
-              {place.rating.toFixed(1)}
-            </span>
-          ) : (
-            <span className="text-xs text-[#78716C]">{place.cuisine}</span>
-          )}
+          <span className="text-xs font-medium text-[#78716C] truncate">
+            {place.cuisine}
+          </span>
         </div>
 
         {/* Short description */}
@@ -116,7 +119,7 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
 
         {/* Famous Dishes */}
         <p className="text-xs text-[#57534E] mt-3 leading-relaxed">
-          <span className="font-semibold text-[#292524]">Famous for: </span>
+          <span className="font-semibold text-[#292524]">Signature dishes: </span>
           {place.famousDishes.slice(0, 3).join(', ')}
         </p>
 
@@ -136,23 +139,49 @@ export function FoodPlaceCard({ place, onViewDetails }: FoodPlaceCardProps) {
         )}
 
         {/* Action Row */}
-        <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-stone-100/80">
-          <button
-            type="button"
-            onClick={() => onViewDetails(place.slug)}
-            className="px-4 py-2 rounded-lg bg-[#FFF7ED] text-[#7C2D12] hover:bg-[#F97316] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
-          >
-            View Details
-          </button>
+        <div className="mt-auto pt-4 flex items-center justify-between gap-2 border-t border-stone-100/80">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onViewDetails(place.slug)}
+              className="px-3.5 py-2 rounded-lg bg-[#FFF7ED] text-[#7C2D12] hover:bg-[#F97316] hover:text-white text-xs font-semibold tracking-[0.01em] transition-colors whitespace-nowrap"
+            >
+              View Details
+            </button>
+            {onToggleCompare && (
+              <button
+                type="button"
+                onClick={() => onToggleCompare(place.id)}
+                className={`px-3 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1 border transition-colors whitespace-nowrap ${
+                  isCompared
+                    ? 'bg-[#7C2D12] text-white border-[#7C2D12]'
+                    : 'bg-white text-[#57534E] border-stone-200 hover:border-[#F97316] hover:text-[#7C2D12]'
+                }`}
+              >
+                {isCompared ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    Comparing
+                  </>
+                ) : (
+                  <>
+                    <Scale className="w-3.5 h-3.5" />
+                    Compare
+                  </>
+                )}
+              </button>
+            )}
+          </div>
           <a
             href={getGoogleMapsDirectionsUrl(
               place.latitude,
               place.longitude,
-              place.name
+              place.name,
+              place.googlePlaceId
             )}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#57534E] hover:text-[#EA580C] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#57534E] hover:text-[#EA580C] transition-colors whitespace-nowrap"
           >
             <Navigation className="w-3.5 h-3.5" />
             Directions

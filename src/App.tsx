@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowRight, Scale, X } from 'lucide-react';
+import { CreateLocalityModal } from './components/CreateLocalityModal.tsx';
 import { Footer } from './components/Footer.tsx';
 import { Header } from './components/Header.tsx';
 import { AuthProvider, useAuth } from './context/AuthContext.tsx';
@@ -14,6 +15,7 @@ import {
   ContactPage,
   FavoritesPage,
 } from './pages/CommunityPages.tsx';
+import { ComparePage } from './pages/ComparePage.tsx';
 import { DiscoverPage } from './pages/DiscoverPage.tsx';
 import { ExploreDelhiPage } from './pages/ExploreDelhiPage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
@@ -38,6 +40,23 @@ const DEFAULT_REC_VALUES: RecommendationFormValues = {
   atmosphere: 'Any',
   distancePreference: 'nearby',
 };
+
+const COMPARE_STORAGE_KEY = 'flavor_fiesta_compare_ids_v1';
+
+function loadInitialCompareIds(): number[] {
+  try {
+    const raw = sessionStorage.getItem(COMPARE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((n) => Number(n))
+      .filter((n) => Number.isInteger(n) && n > 0)
+      .slice(0, 4);
+  } catch {
+    return [];
+  }
+}
 
 function FlavorFiestaShell() {
   const { authError, clearAuthError } = useAuth();
@@ -64,8 +83,29 @@ function FlavorFiestaShell() {
     undefined
   );
 
+  // Cross-feature Smart Comparison selection state (2-4 places)
+  const [compareIds, setCompareIds] = useState<number[]>(loadInitialCompareIds);
+  const [toastNotice, setToastNotice] = useState<string | null>(null);
+
+  // Global "+ Create New Locality" modal state
+  const [createLocalityOpen, setCreateLocalityOpen] = useState(false);
+
   // Tier 2 Google Maps Demo Key quota state
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [compareIds]);
+
+  useEffect(() => {
+    if (!toastNotice) return;
+    const timer = setTimeout(() => setToastNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toastNotice]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -103,6 +143,36 @@ function FlavorFiestaShell() {
     setPage(nextPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
+
+  const handleToggleCompare = useCallback(
+    (placeId: number) => {
+      setCompareIds((prev) => {
+        if (prev.includes(placeId)) {
+          return prev.filter((id) => id !== placeId);
+        }
+        if (prev.length >= 4) {
+          setToastNotice(
+            'You can compare up to 4 food places at a time. Remove one to add another.'
+          );
+          return prev;
+        }
+        return [...prev, placeId];
+      });
+    },
+    []
+  );
+
+  const handleRemoveFromCompare = useCallback((placeId: number) => {
+    setCompareIds((prev) => prev.filter((id) => id !== placeId));
+  }, []);
+
+  const comparePlacesList = useMemo(
+    () =>
+      compareIds
+        .map((id) => places.find((p) => p.id === id))
+        .filter((p): p is FoodPlace => Boolean(p)),
+    [compareIds, places]
+  );
 
   const runRecommendation = useCallback(
     async (values: RecommendationFormValues, navigateToDiscover = true) => {
@@ -196,10 +266,22 @@ function FlavorFiestaShell() {
 
   // Ensure Discover has initial recommendations when opened directly from header
   useEffect(() => {
-    if (page === 'discover' && recResults.length === 0 && !recLoading && !searchQueryLabel) {
+    if (
+      page === 'discover' &&
+      recResults.length === 0 &&
+      !recLoading &&
+      !searchQueryLabel
+    ) {
       void runRecommendation(recValues, false);
     }
-  }, [page, recResults.length, recLoading, searchQueryLabel, recValues, runRecommendation]);
+  }, [
+    page,
+    recResults.length,
+    recLoading,
+    searchQueryLabel,
+    recValues,
+    runRecommendation,
+  ]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFF7ED] text-[#292524]">
@@ -221,7 +303,27 @@ function FlavorFiestaShell() {
         </div>
       )}
 
-      <Header currentPage={page} onNavigate={navigate} />
+      <Header
+        currentPage={page}
+        onNavigate={navigate}
+        compareCount={compareIds.length}
+      />
+
+      {toastNotice && (
+        <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="p-3.5 rounded-xl bg-[#7C2D12] text-white text-xs sm:text-sm flex items-center justify-between gap-3 shadow-sm">
+            <span>{toastNotice}</span>
+            <button
+              type="button"
+              onClick={() => setToastNotice(null)}
+              aria-label="Dismiss notification"
+              className="p-1 hover:text-[#FDBA74]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {authError && (
         <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-4">
@@ -260,6 +362,9 @@ function FlavorFiestaShell() {
             localities={localities}
             places={places}
             loading={catalogLoading}
+            compareIds={compareIds}
+            onToggleCompare={handleToggleCompare}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
             onRunRecommendation={(vals) => void runRecommendation(vals)}
             onQuickSearch={(term) => void handleQuickSearch(term)}
             onSelectPlace={handleSelectPlace}
@@ -277,6 +382,10 @@ function FlavorFiestaShell() {
             loading={recLoading}
             error={recError}
             searchQueryLabel={searchQueryLabel}
+            localities={localities}
+            compareIds={compareIds}
+            onToggleCompare={handleToggleCompare}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
             onRunRecommendation={(vals) => void runRecommendation(vals, false)}
             onSelectPlace={handleSelectPlace}
           />
@@ -287,6 +396,9 @@ function FlavorFiestaShell() {
             slug={selectedSlug}
             onBack={() => navigate(previousPage)}
             onSelectPlace={handleSelectPlace}
+            compareIds={compareIds}
+            onToggleCompare={handleToggleCompare}
+            onCoverUpdated={() => void loadCatalog()}
           />
         )}
 
@@ -296,6 +408,21 @@ function FlavorFiestaShell() {
             loading={catalogLoading}
             onSelectLocality={handleSelectLocality}
             onSelectPlace={handleSelectPlace}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
+            onLocalitiesChanged={() => void loadCatalog()}
+          />
+        )}
+
+        {page === 'compare' && (
+          <ComparePage
+            allPlaces={places}
+            localities={localities}
+            selectedPlaceIds={compareIds}
+            onSetCompareIds={setCompareIds}
+            onRemoveFromCompare={handleRemoveFromCompare}
+            onOpenPlace={handleSelectPlace}
+            onFindMorePlaces={() => navigate('discover')}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
           />
         )}
 
@@ -316,7 +443,11 @@ function FlavorFiestaShell() {
         )}
 
         {page === 'planner' && (
-          <TripPlannerPage onSelectPlace={handleSelectPlace} />
+          <TripPlannerPage
+            onSelectPlace={handleSelectPlace}
+            localities={localities}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
+          />
         )}
 
         {page === 'favorites' && (
@@ -333,9 +464,72 @@ function FlavorFiestaShell() {
         {page === 'contact' && <ContactPage />}
 
         {page === 'admin' && (
-          <AdminDashboardPage onPlacesMutated={() => void loadCatalog()} />
+          <AdminDashboardPage
+            onPlacesMutated={() => void loadCatalog()}
+            onOpenCreateLocality={() => setCreateLocalityOpen(true)}
+          />
         )}
       </main>
+
+      {/* Floating Comparison Selection Tray (when 1-4 places selected on non-compare views) */}
+      {comparePlacesList.length > 0 && page !== 'compare' && (
+        <div className="fixed bottom-4 inset-x-0 z-40 px-4 pointer-events-none">
+          <div className="max-w-4xl mx-auto bg-[#292524] text-white rounded-2xl shadow-xl border border-white/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3 pointer-events-auto">
+            <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#FDBA74] whitespace-nowrap">
+                <Scale className="w-4 h-4" />
+                Compare ({comparePlacesList.length}/4):
+              </span>
+              {comparePlacesList.map((p) => (
+                <span
+                  key={p.id}
+                  className="inline-flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg text-xs font-medium"
+                >
+                  <span className="max-w-[130px] truncate">{p.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFromCompare(p.id)}
+                    aria-label={`Remove ${p.name} from comparison`}
+                    className="hover:text-[#FDBA74]"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCompareIds([])}
+                className="px-2.5 py-1.5 rounded-lg text-xs text-stone-300 hover:text-white"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('compare')}
+                className="px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+              >
+                {comparePlacesList.length >= 2
+                  ? 'Compare Now'
+                  : 'Add 1 More & Compare'}
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <CreateLocalityModal
+        isOpen={createLocalityOpen}
+        onClose={() => setCreateLocalityOpen(false)}
+        onLocalityCreated={(res) => {
+          setToastNotice(res.message);
+          if (res.mode === 'published') {
+            void loadCatalog();
+          }
+        }}
+      />
 
       <Footer onNavigate={navigate} />
     </div>

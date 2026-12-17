@@ -25,6 +25,7 @@ export interface MapMarkerItem {
   subtitle?: string;
   slug?: string;
   isLiveGooglePlace?: boolean;
+  googlePlaceId?: string | null;
   googleMapsUri?: string;
   rating?: number | null;
   stopNumber?: number;
@@ -41,7 +42,8 @@ interface DelhiFoodMapProps {
 }
 
 const DELHI_CENTER = { lat: 28.6315, lng: 77.2167 };
-const MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+const BUILD_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+let cachedRuntimeMapsKey: string | null = BUILD_MAPS_API_KEY || null;
 
 function MarkerWithWindow({
   item,
@@ -118,7 +120,8 @@ function MarkerWithWindow({
                   getGoogleMapsDirectionsUrl(
                     item.latitude,
                     item.longitude,
-                    item.name
+                    item.name,
+                    item.googlePlaceId
                   )
                 }
                 target="_blank"
@@ -278,7 +281,8 @@ export function placeToMarker(place: FoodPlace): MapMarkerItem {
     priceText: `₹${place.estimatedPricePerPerson}/person`,
     subtitle: place.famousDishes.slice(0, 3).join(', '),
     slug: place.slug,
-    rating: place.isVerified ? place.rating : null,
+    googlePlaceId: place.googlePlaceId ?? null,
+    rating: null,
   };
 }
 
@@ -293,6 +297,28 @@ export function DelhiFoodMap({
 }: DelhiFoodMapProps) {
   const [activeId, setActiveId] = useState<string | number | null>(null);
   const [livePlaces, setLivePlaces] = useState<MapMarkerItem[]>([]);
+  const [mapsApiKey, setMapsApiKey] = useState<string>(cachedRuntimeMapsKey || '');
+
+  useEffect(() => {
+    if (cachedRuntimeMapsKey) {
+      setMapsApiKey(cachedRuntimeMapsKey);
+      return;
+    }
+    let active = true;
+    fetch('/api/public-config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { googleMapsApiKey?: string } | null) => {
+        const key = (data?.googleMapsApiKey || '').trim();
+        if (key) {
+          cachedRuntimeMapsKey = key;
+          if (active) setMapsApiKey(key);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const combinedItems = [...items, ...livePlaces];
   const initialCenter =
@@ -301,7 +327,7 @@ export function DelhiFoodMap({
       ? { lat: items[0].latitude, lng: items[0].longitude }
       : DELHI_CENTER);
 
-  if (!MAPS_API_KEY) {
+  if (!mapsApiKey) {
     return (
       <div className="rounded-xl border border-stone-200 bg-white p-6">
         <div className="flex items-center gap-2 text-[#7C2D12] font-semibold mb-2">
@@ -341,7 +367,7 @@ export function DelhiFoodMap({
   return (
     <div className="rounded-xl overflow-hidden border border-stone-200 bg-white shadow-sm">
       <APIProvider
-        apiKey={MAPS_API_KEY}
+        apiKey={mapsApiKey}
         libraries={['marker', 'places']}
         language="en"
         region="IN"
